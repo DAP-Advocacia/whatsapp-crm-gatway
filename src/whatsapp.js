@@ -6,6 +6,7 @@ const {
   makeCacheableSignalKeyStore,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   downloadMediaMessage,
   isJidBroadcast,
   isJidNewsletter,
@@ -65,7 +66,12 @@ function invalidateBaileysVersion() {
 async function getBaileysVersion() {
   if (versionCache && Date.now() - versionCache.at < VERSION_TTL_MS) return versionCache.version;
   if (Date.now() - versionFailedAt >= VERSION_RETRY_MS) {
-    const r = await fetchLatestBaileysVersion().catch((error) => ({ isLatest: false, error }));
+    // 2026-12-01: a fonte primária é o próprio WhatsApp Web (sw.js). O arquivo do GitHub do
+    // Baileys atrasa em relação à versão aceita e o WhatsApp passou a recusar com 405.
+    let r = await fetchLatestWaWebVersion({}).catch((error) => ({ isLatest: false, error }));
+    if (!(r.isLatest && Array.isArray(r.version))) {
+      r = await fetchLatestBaileysVersion().catch((error) => ({ isLatest: false, error }));
+    }
     if (r.isLatest && Array.isArray(r.version)) {
       versionCache = { version: r.version, at: Date.now() };
       try { fs.writeFileSync(VERSION_FILE, JSON.stringify({ version: r.version, at: Date.now() })); } catch { /* só perde a cópia em disco */ }
